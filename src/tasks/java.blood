@@ -1,0 +1,23 @@
+namespace hell.tasks
+
+pub fn Assemble.assemble(proj: Project) -> Status needs { std.sys.Fs, std.sys.Process } fails { std.sys.IoError } {
+    let args: Vec<str> = [
+        "javac",
+        "-d", proj.assembleDir(), // class files
+        "-h", proj.nativeDir(), // native headers
+        "-s", proj.generatedDir(), // generated source files
+    ];
+
+    for item in proj.needCompilation()? {
+        args.push("${proj.javaSourceDir()}/${item.name}")
+    }
+
+    let cmd = std.sys.argv_command(args)
+    let output = std.sys.Process.run_status(cmd)?
+    return match output.status {
+        .Code { code } => if code != 0 {
+            .Failed { message: "javac returned with exit code $output}" }
+        } else { .Success }
+        _ => .Failed { message: "javac failed to start" }
+    }
+}

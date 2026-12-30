@@ -179,13 +179,13 @@ priv fn until_whitespace(text: view str, curr: view u64) -> (view str, u64) {
 
 priv fn until_not_alpha(text: view str, curr: view u64) -> (view str, u64) {
     let end: u64 = curr
-    let char = text.scalar_at(end)
+    let char = char_at_safe(text, end)
     while char >= 'a' && char <= 'z' {
         end += 1
         if (end >= text.len()) {
             break
         }
-        char = text.scalar_at(end)
+        char = char_at_safe(text, end)
     }
 
     (text[curr..end], end)

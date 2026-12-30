@@ -1,0 +1,21 @@
+namespace hell.tasks
+
+pub trait Task {}
+
+pub enum Status {
+    Success,
+    Failed { message: str }
+}
+
+pub fn runTask<E>(task: Project -> Status fails E) -> Status needs { std.sys.Fs } fails { E, std.sys.IoError } {
+    let config = try { hell.config.parseConfig("build.hell")? } catch {
+        hell.config.ParseError { start, end, message } => {
+            let err = hell.config.ParseError { start, end, message }
+            return .Failed { message: "Failed to parse `build.hell`: $err" }
+        },
+        _ => return .Failed { message: "An unknown error has occurred. Is a `build.hell` file present?" }
+    }
+
+    let project = Project { config }
+    return task(project)?
+}

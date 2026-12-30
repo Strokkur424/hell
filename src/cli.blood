@@ -1,0 +1,45 @@
+namespace hell
+
+pub fn runCli(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.Process } {
+    try {
+        let parsed = cli.parse<Args>(args)?
+        return runArgs(parsed)
+    } catch { err => cli.report(err) }
+}
+
+priv fn runArgs(args: Args) -> u8 needs { std.sys.Fs, std.sys.Process } {
+    return match args {
+        .Assemble { logs } => {
+            try {
+                match hell.tasks.runTask<std.sys.IoError>(|p| hell.tasks.Assemble.assemble(p)?)? {
+                    .Success => return 0
+                    .Failed { message } => {
+                        return 2;
+                    }
+                }
+            } catch { std.sys.IoError { .. } => return 1 }
+        },
+        _ => 0
+    }
+}
+
+@derive(Copy, cli.Command)
+@cli.Command(name: "hell")
+priv enum Args {
+
+    @cli.Command
+    Assemble {
+        logs: LogLevel
+    },
+
+    @cli.Command
+    Run
+}
+
+@derive(cli.Command, Copy)
+priv struct LogLevel {
+    @cli.Command(help: "Log info.")
+    info: bool,
+    @cli.Command(help: "Log debug.")
+    debug: bool
+}

@@ -15,6 +15,10 @@ pub fn parseConfigText(move text: str) -> Config fails { ParseError } {
     let current: u64 = 0
     while current < text.len() {
         seek_while_whitespace_or_comments(text, mut current)
+        if current >= text.len() {
+            // Rest of file was just whitespace
+            break
+        }
 
         if (parsingRepositories) {
             let (found, end_index) = until_whitespace(text, current)

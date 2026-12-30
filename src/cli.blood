@@ -7,13 +7,14 @@ pub fn runCli(args: Vec<str>) -> u8 needs { std.sys.Stdio, std.sys.Fs, std.sys.P
     } catch { err => cli.report(err) }
 }
 
-priv fn runArgs(args: Args) -> u8 needs { std.sys.Fs, std.sys.Process } {
+priv fn runArgs(args: Args) -> u8 needs { std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     return match args {
         .Assemble { logs } => {
             try {
                 match hell.tasks.runTask<std.sys.IoError>(|p| hell.tasks.Assemble.assemble(p)?)? {
                     .Success => return 0
                     .Failed { message } => {
+                        std.sys.Stdio.eprintln("Failed to assemble Java project: $message.")
                         return 2;
                     }
                 }

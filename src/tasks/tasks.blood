@@ -13,7 +13,8 @@ pub fn runTask<E>(task: Project -> Status fails E) -> Status needs { std.sys.Fs 
             let err = hell.config.ParseError { start, end, message }
             return .Failed { message: "Failed to parse `build.hell`: $err" }
         },
-        _ => return .Failed { message: "An unknown error has occurred. Is a `build.hell` file present?" }
+        Malformed { .. } => return .Failed { message: "Malformed internal path." }
+        std.sys.IoError { kind, .. } => return .Failed { message: "Error reading file: `build.hell`. $kind." }
     }
 
     let project = Project { config }

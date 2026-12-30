@@ -1,0 +1,13 @@
+namespace hell
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(greet())?
+}
+
+pub fn greet() -> str {
+    "hello from hell\n"
+}
+
+test "greets" {
+    assert greet() == "hello from hell\n"
+}

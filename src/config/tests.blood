@@ -1,0 +1,49 @@
+namespace hell.config
+
+test "parse config file" {
+    let buildHellFile = "
+repositories {
+    https://repo.papermc.io/repositories/maven-public/
+    https://eldonexus.de/repositories/maven-public/
+}
+
+dependencies {
+    io.papermc.paper:paper-api:26.4.1.build.+       compile // included in Paper
+    net.strokkur.commands:annotations-paper:2.3.3   compile // annotations
+    net.strokkur.commands:processor-paper:2.3.3     annotation-processor
+
+    // Guice is used for dependency injection
+    com.google.inject:guice:7.0.0  /* wow space */  compile runtime transitive
+}"
+
+    let config = try { parseConfigText(buildHellFile)? } catch {
+        ParseError { start, end, message } => {
+            let err = ParseError { start, end, message }
+            dbg("Encountered error: $err")
+            fail err
+        }
+    }
+
+    assert config.repositories.len() == 2
+    assert config.repositories[0] == "https://repo.papermc.io/repositories/maven-public/"
+    assert config.repositories[1] == "https://eldonexus.de/repositories/maven-public/"
+
+    assert config.dependencies.len() == 4
+    assert config.dependencies[0].coordinates == "io.papermc.paper:paper-api:26.4.1.build.+"
+    assert config.dependencies[0].flags.contains(Dependency.Flags.COMPILE)
+    assert config.dependencies[0].flags.without(Dependency.Flags.COMPILE).is_empty()
+
+    assert config.dependencies[1].coordinates == "net.strokkur.commands:annotations-paper:2.3.3"
+    assert config.dependencies[1].flags.contains(Dependency.Flags.COMPILE)
+    assert config.dependencies[1].flags.without(Dependency.Flags.COMPILE).is_empty()
+
+    assert config.dependencies[2].coordinates == "net.strokkur.commands:processor-paper:2.3.3"
+    assert config.dependencies[2].flags.contains(Dependency.Flags.ANNOTATION_PROCESSOR)
+    assert config.dependencies[2].flags.without(Dependency.Flags.ANNOTATION_PROCESSOR).is_empty()
+
+    assert config.dependencies[3].coordinates == "com.google.inject:guice:7.0.0"
+    assert config.dependencies[3].flags.contains(Dependency.Flags.COMPILE)
+    assert config.dependencies[3].flags.contains(Dependency.Flags.RUNTIME)
+    assert config.dependencies[3].flags.contains(Dependency.Flags.TRANSITIVE)
+    assert !config.dependencies[3].flags.contains(Dependency.Flags.ANNOTATION_PROCESSOR)
+}

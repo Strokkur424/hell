@@ -1,0 +1,236 @@
+namespace hell.config
+
+pub fn parseConfig(path: str) -> Config needs { std.sys.Fs } fails { std.sys.IoError, Malformed, ParseError } {
+    let text: str = std.sys.Fs.read_text(path)?
+    return parseConfigText(move text)?
+}
+
+pub fn parseConfigText(move text: str) -> Config fails { ParseError } {
+    let repositories: Vec<str> = []
+    let dependencies: Vec<Dependency> = []
+
+    let parsingRepositories = false
+    let parsingDependencies = false
+
+    let current: u64 = 0
+    while current < text.len() {
+        seek_while_whitespace_or_comments(text, mut current)
+
+        if (parsingRepositories) {
+            let (found, end_index) = until_whitespace(text, current)
+            if found.starts_with("}") {
+                // This closes the repositories block.
+                parsingRepositories = false
+                current += 1 // Only inc by one
+                continue
+            }
+
+            current = move end_index
+            repositories.push(found.to_owned())
+            continue
+        }
+
+        if (parsingDependencies) {
+            let (found, end_index) = until_whitespace(text, current)
+            if found.starts_with("}") {
+                // This closes the dependencies block.
+                parsingDependencies = false
+                current += 1 // Only inc by one
+                continue
+            }
+
+            current = move end_index
+            // A dependency starts by declaring its coordinates. That's a single combined string
+            // with no whitespace, so we can just use `found` for it.
+            let coordinates = move found
+
+            // Now, we optionally have some flags. At least one flag is required, but more can be declared.
+            // Those are compile, runtime, and transitive.
+            let dependencyFlags: std.Flags8<Dependency.Flags> = std.Flags8.empty()
+            seek_while_whitespace_or_comments(text, mut current)
+            let (next_dep, next_dep_end) = next_dependency_flag(text, current)
+            match next_dep {
+                .Some { value } => dependencyFlags.insert(value),
+                .None => fail ParseError {
+                    start: current,
+                    end: next_dep_end,
+                    message: "Expected dependency flag, found <${text[current..next_dep_end]}>"
+                }
+            }
+
+            while next_dep.is_some() {
+                current = next_dep_end;
+
+                seek_while_whitespace_or_comments(text, mut current)
+                let additional = next_dependency_flag(text, current)
+                next_dep = additional.0
+                next_dep_end = additional.1
+
+                match next_dep {
+                    .Some { value } => dependencyFlags.insert(value),
+                    _ => {}
+                }
+            }
+
+            // Add the parsed dependency.
+            dependencies.push(Dependency {
+                coordinates: move coordinates.to_owned(),
+                flags: move dependencyFlags
+            })
+            continue
+        }
+
+        // Okay so we are not currently parsing repositories or dependencies. Maybe we should start doing that though!
+        let (found, end_index) = until_not_alpha(text, current)
+        let oldCurrent = current;
+        current = end_index
+
+        match found {
+            "repositories" => {
+                parsingRepositories = true
+                expect_opening_bracket(text, mut current)?
+            }
+            "dependencies" => {
+                parsingDependencies = true
+                expect_opening_bracket(text, mut current)?
+            }
+            _ => fail ParseError {
+                start: oldCurrent,
+                end: current,
+                message: "Expected repositories or dependencies block, but found: <${found}>"
+            }
+        }
+    }
+
+    return Config {
+        repositories: move repositories,
+        dependencies: move dependencies,
+    }
+}
+
+priv fn seek_while_whitespace_or_comments(text: view str, mut curr: u64) {
+    let char = char_at_safe(text, curr)
+    if char == 0 {
+        // No character.
+        return
+    }
+
+    if char == ' ' || char == '\t' || char == '\n' {
+        curr += 1
+        seek_while_whitespace_or_comments(text, mut curr)
+        return
+    }
+
+    if char == '/' {
+        // Comments!
+        let next = char_at_safe(text, curr + 1)
+        if next == '/' {
+            curr += 2
+            // Seek until end of line
+            char = char_at_safe(text, curr)
+            while char != '\n' {
+                curr += 1
+                char = char_at_safe(text, curr)
+                if (char == 0) {
+                    // Abort the search, we ran out of characters.
+                    return
+                }
+            }
+            curr += 1 // consume the newline
+            seek_while_whitespace_or_comments(text, mut curr) // extra whitespace
+            return
+        }
+
+        if next == '*' {
+            // Multiline comment, seek until we find '*/'
+            curr += 2
+            char = char_at_safe(text, curr)
+            next = char_at_safe(text, curr + 1)
+            while char != '*' || next != '/' {
+                curr += 1
+                char = char_at_safe(text, curr)
+                next = char_at_safe(text, curr + 1)
+                if (next == 0) {
+                    // Abort the search, we ran out of characters.
+                    return
+                }
+            }
+            // We found it! Consume the `/` char and move one
+            curr += 2
+            seek_while_whitespace_or_comments(text, mut curr) // extra whitespace
+            return
+        }
+    }
+}
+
+priv fn until_whitespace(text: view str, curr: view u64) -> (view str, u64) {
+    let end: u64 = curr
+    let char = text.scalar_at(end)
+    while char != ' ' && char != '\t' && char != '\n' {
+        end += 1
+        if (end >= text.len()) {
+            break
+        }
+        char = text.scalar_at(end)
+    }
+
+    (text[curr..end], end)
+}
+
+priv fn until_not_alpha(text: view str, curr: view u64) -> (view str, u64) {
+    let end: u64 = curr
+    let char = text.scalar_at(end)
+    while char >= 'a' && char <= 'z' {
+        end += 1
+        if (end >= text.len()) {
+            break
+        }
+        char = text.scalar_at(end)
+    }
+
+    (text[curr..end], end)
+}
+
+priv fn expect_opening_bracket(text: view str, mut curr: u64) fails { ParseError } {
+    seek_while_whitespace_or_comments(text, mut curr)
+    if text.scalar_at(curr) != '{' {
+        fail ParseError {
+            start: curr - 1,
+            end: curr,
+            message: "Expected opening curly brace, but found none."
+        }
+    }
+    curr += 1
+}
+
+priv fn next_dependency_flag(text: view str, curr: view u64) -> (Option<Dependency.Flags>, u64) {
+    let (found, end) = until_whitespace(text, curr)
+    return match found {
+        "compile" => (Option.Some { value: Dependency.Flags.COMPILE }, end)
+        "runtime" => (Option.Some { value: Dependency.Flags.RUNTIME }, end)
+        "transitive" => (Option.Some { value: Dependency.Flags.TRANSITIVE }, end)
+        "annotation-processor" => (Option.Some { value: Dependency.Flags.ANNOTATION_PROCESSOR }, end)
+        _ => (Option.None, end)
+    }
+}
+
+priv fn char_at_safe(text: view str, index: view u64) -> u32 {
+    if index < text.len() {
+        return text.scalar_at(index)
+    }
+    return 0
+}
+
+/// The parse failed.
+@derive(std.Eq)
+pub struct ParseError {
+    start: u64,
+    end: u64,
+    message: str
+}
+
+impl Show for ParseError {
+    fn show(x: Self, mut s: str) {
+        s.push("${x.message} @ ${x.start}:${x.end}")
+    }
+}

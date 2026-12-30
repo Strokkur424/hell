@@ -1,0 +1,8 @@
+# Ignore IDEA project folder
+/.idea/
+
+# Ignore built executable
+/hell
+/hell.exe
+
+# ...more to come!

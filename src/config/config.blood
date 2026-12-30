@@ -1,0 +1,19 @@
+namespace hell.config
+
+pub struct Config {
+    repositories: Vec<str>
+    dependencies: Vec<Dependency>
+}
+
+pub struct Dependency {
+    coordinates: str
+    flags: std.Flags8<Dependency.Flags>
+}
+
+@derive(Copy, std.BitFlags)
+pub enum Dependency.Flags {
+    COMPILE
+    RUNTIME
+    TRANSITIVE
+    ANNOTATION_PROCESSOR
+}

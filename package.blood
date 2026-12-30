@@ -1,0 +1,6 @@
+Package {
+    name: "hell"
+    version: "0.1.0"
+    src: "src"
+    entry: "hell.main"
+}
